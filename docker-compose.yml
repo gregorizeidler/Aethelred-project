@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: aethelred
+      POSTGRES_PASSWORD: aethelred
+      POSTGRES_DB: aethelred
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aethelred"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DEBUG: "false"
+      TIMEZONE: "America/New_York"
+      DATABASE_URL: "postgresql+psycopg://aethelred:aethelred@db:5432/aethelred"
+      REDIS_URL: "redis://redis:6379/0"
+      LLM_DISABLED: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: ["python", "-m", "app.main", "--migrate"]
+
+volumes:
+  pgdata:
